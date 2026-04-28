@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AutoBump Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-white font-sans">
+
+    <div class="max-w-md mx-auto mt-20 p-6 bg-gray-800 rounded-xl shadow-2xl">
+        <h1 class="text-2xl font-bold mb-6 text-center text-blue-400">AutoBump SaaS</h1>
+        
+        <div id="auth-section">
+            <input type="email" id="email" placeholder="Email" class="w-full p-2 mb-4 rounded bg-gray-700 border border-gray-600">
+            <input type="password" id="password" placeholder="Mot de passe" class="w-full p-2 mb-4 rounded bg-gray-700 border border-gray-600">
+            <button onclick="signUp()" class="w-full bg-blue-600 hover:bg-blue-700 p-2 rounded mb-2 font-semibold">S'inscrire</button>
+            <button onclick="signIn()" class="w-full bg-gray-600 hover:bg-gray-500 p-2 rounded font-semibold">Se connecter</button>
+        </div>
+
+        <div id="dashboard-section" class="hidden">
+            <p class="mb-4 text-sm text-gray-400 text-center" id="user-email"></p>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs text-gray-400 mb-1">DISCORD TOKEN</label>
+                    <input type="password" id="d-token" class="w-full p-2 rounded bg-gray-700 border border-gray-600 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-400 mb-1">GUILD ID</label>
+                    <input type="text" id="d-guild" class="w-full p-2 rounded bg-gray-700 border border-gray-600 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-400 mb-1">CHANNEL ID</label>
+                    <input type="text" id="d-channel" class="w-full p-2 rounded bg-gray-700 border border-gray-600 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs text-gray-400 mb-1">SESSION ID</label>
+                    <input type="text" id="d-session" class="w-full p-2 rounded bg-gray-700 border border-gray-600 text-sm">
+                </div>
+                
+                <button onclick="saveConfig()" class="w-full bg-green-600 hover:bg-green-700 p-2 rounded font-bold mt-4">Enregistrer & Activer le Bump</button>
+                
+                <div class="mt-6 p-4 bg-blue-900/30 border border-blue-500/50 rounded text-center">
+                    <p class="text-xs uppercase text-blue-300">Statut de l'abonnement</p>
+                    <p id="expiry-date" class="font-mono text-lg italic">Chargement...</p>
+                </div>
+            </div>
+            
+            <button onclick="signOut()" class="w-full mt-8 text-gray-500 text-xs hover:underline">Se déconnecter</button>
+        </div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = "https://fomvhnkmwrjylqstmvin.supabase.co/rest/v1/";
+        const SUPABASE_KEY = "sb_publishable_U2pBZGPZnAxJco0OU-nevg_TQ5_sN7V";
+        const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        async function signUp() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const { error } = await supabase.auth.signUp({ email, password });
+            if (error) alert(error.message); else alert("Vérifie tes emails !");
+        }
+
+        async function signIn() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const { error } = await supabase.auth.signInWithPassword({ email, password });
+            if (error) alert(error.message); else checkUser();
+        }
+
+        async function checkUser() {
+            const { data: { user } } = await supabase.auth.getUser();
+            if (user) {
+                document.getElementById('auth-section').classList.add('hidden');
+                document.getElementById('dashboard-section').classList.remove('hidden');
+                document.getElementById('user-email').innerText = user.email;
+                loadUserData(user.id);
+            }
+        }
+
+        async function loadUserData(userId) {
+            const { data, error } = await supabase.table('profiles').select('*').eq('id', userId).single();
+            if (data) {
+                document.getElementById('d-token').value = data.discord_token || '';
+                document.getElementById('d-guild').value = data.guild_id || '';
+                document.getElementById('d-channel').value = data.channel_id || '';
+                document.getElementById('d-session').value = data.session_id || '';
+                document.getElementById('expiry-date').innerText = new Date(data.expires_at).toLocaleDateString();
+            }
+        }
+
+        async function saveConfig() {
+            const { data: { user } } = await supabase.auth.getUser();
+            const updates = {
+                id: user.id,
+                discord_token: document.getElementById('d-token').value,
+                guild_id: document.getElementById('d-guild').value,
+                channel_id: document.getElementById('d-channel').value,
+                session_id: document.getElementById('d-session').value,
+            };
+
+            const { error } = await supabase.table('profiles').upsert(updates);
+            if (error) alert("Erreur: " + error.message); else alert("Config enregistrée !");
+        }
+
+        async function signOut() {
+            await supabase.auth.signOut();
+            location.reload();
+        }
+
+        checkUser();
+    </script>
+</body>
+</html>
